@@ -1,0 +1,17 @@
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ucode.c	2025-11-30 16:42:10.000000000 -0600
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ucode.c	2026-02-23 11:35:12.740546030 -0600
+@@ -1482,10 +1482,13 @@
+ 		return -EOVERFLOW;
+ 	}
+ 
+-	if (required == AMDGPU_UCODE_REQUIRED)
++	if (required == AMDGPU_UCODE_REQUIRED) {
+ 		r = request_firmware(fw, fname, adev->dev);
++		drm_info(&adev->ddev, "Requested firmware \"%s\"\n", fname);
++	}
+ 	else {
+ 		r = firmware_request_nowarn(fw, fname, adev->dev);
++		drm_info(&adev->ddev, "Requested optional firmware \"%s\"\n", fname);
+ 		if (r)
+ 			drm_info(&adev->ddev, "Optional firmware \"%s\" was not found\n", fname);
+ 	}
