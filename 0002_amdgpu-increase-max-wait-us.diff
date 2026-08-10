@@ -1,0 +1,11 @@
+--- a/drivers/gpu/drm/amd/display/dc/dc_dmub_srv.c	2026-08-09 13:26:58.000000000 -0500
++++ b/drivers/gpu/drm/amd/display/dc/dc_dmub_srv.c	2026-08-10 13:31:01.249084984 -0500
+@@ -41,7 +41,7 @@
+ #define DC_LOGGER CTX->logger
+ #define GPINT_RETRY_NUM 20
+ 
+-#define MAX_WAIT_US 100000
++#define MAX_WAIT_US 120000
+ 
+ static void dc_dmub_srv_construct(struct dc_dmub_srv *dc_srv, struct dc *dc,
+ 				  struct dmub_srv *dmub)
