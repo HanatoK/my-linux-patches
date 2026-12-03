@@ -1,0 +1,53 @@
+From d39054b708539187bc43e0478c50e890491eb2cd Mon Sep 17 00:00:00 2001
+From: Alex Deucher <alexander.deucher@amd.com>
+Date: Fri, 2 Oct 2026 10:45:14 -0400
+Subject: [PATCH] drm/amdgpu/gfx10.3.6: disable GFX PG when KFD apps are active
+
+Apply the same workaround from GFX9.
+
+Closes: https://gitlab.freedesktop.org/drm/amd/-/work_items/5923
+Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+---
+ drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c | 20 +++++++++++++++-----
+ 1 file changed, 15 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+index c59a8f99ecdf6..5a0ff37c5691c 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+@@ -764,17 +764,27 @@ int amdgpu_amdkfd_submit_ib(struct amdgpu_device *adev,
+ void amdgpu_amdkfd_set_compute_idle(struct amdgpu_device *adev, bool idle)
+ {
+ 	enum amd_powergating_state state = idle ? AMD_PG_STATE_GATE : AMD_PG_STATE_UNGATE;
++	bool pg_workaround;
++
++	/* Disable GFXOFF and PG. Workaround to fix some compute applications issue on
++	 * some GFX9 and GFX10 APUs.
++	 */
++	if ((IP_VERSION_MAJ(amdgpu_ip_version(adev, GC_HWIP, 0)) == 9) &&
++	    (adev->flags & AMD_IS_APU))
++		pg_workaround = true;
++	else if (amdgpu_ip_version(adev, GC_HWIP, 0) == IP_VERSION(10, 3, 6))
++		pg_workaround = true;
++	else
++		pg_workaround = false;
++
+ 	if ((IP_VERSION_MAJ(amdgpu_ip_version(adev, GC_HWIP, 0)) == 11 &&
+ 	    ((adev->mes.kiq_version & AMDGPU_MES_VERSION_MASK) <= 64)) ||
+ 		(IP_VERSION_MAJ(amdgpu_ip_version(adev, GC_HWIP, 0)) == 12)) {
+ 		pr_debug("GFXOFF is %s\n", idle ? "enabled" : "disabled");
+ 		amdgpu_gfx_off_ctrl(adev, idle);
+-	} else if ((IP_VERSION_MAJ(amdgpu_ip_version(adev, GC_HWIP, 0)) == 9) &&
+-		(adev->flags & AMD_IS_APU)) {
+-		/* Disable GFXOFF and PG. Temporary workaround
+-		 * to fix some compute applications issue on GFX9.
+-		 */
++	} else if (pg_workaround) {
+ 		struct amdgpu_ip_block *gfx_block = amdgpu_device_ip_get_ip_block(adev, AMD_IP_BLOCK_TYPE_GFX);
++
+ 		if (gfx_block != NULL)
+ 			gfx_block->version->funcs->set_powergating_state((void *)gfx_block, state);
+ 	}
+-- 
+2.55.0
+
