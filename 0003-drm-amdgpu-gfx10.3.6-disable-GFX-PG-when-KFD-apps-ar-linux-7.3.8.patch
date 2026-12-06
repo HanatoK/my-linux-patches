@@ -1,0 +1,34 @@
+--- linux-7.3.8/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c	2026-12-05 18:19:17.000000000 -0600
++++ linux-7.3/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c	2026-12-05 23:52:40.708407139 -0600
+@@ -751,16 +751,26 @@
+ void amdgpu_amdkfd_set_compute_idle(struct amdgpu_device *adev, bool idle)
+ {
+ 	enum amd_powergating_state state = idle ? AMD_PG_STATE_GATE : AMD_PG_STATE_UNGATE;
++	bool pg_workaround;
++
++	/* Disable GFXOFF and PG. Workaround to fix some compute applications issue on
++	* some GFX9 and GFX10 APUs.
++	*/
++	if ((IP_VERSION_MAJ(amdgpu_ip_version(adev, GC_HWIP, 0)) == 9) &&
++	    (adev->flags & AMD_IS_APU))
++		pg_workaround = true;
++	else if (amdgpu_ip_version(adev, GC_HWIP, 0) == IP_VERSION(10, 3, 6))
++		pg_workaround = true;
++	else
++		pg_workaround = false;
++
+ 	if (IP_VERSION_MAJ(amdgpu_ip_version(adev, GC_HWIP, 0)) == 11 &&
+ 	    ((adev->mes.kiq_version & AMDGPU_MES_VERSION_MASK) <= 64)) {
+ 		pr_debug("GFXOFF is %s\n", idle ? "enabled" : "disabled");
+ 		amdgpu_gfx_off_ctrl(adev, idle);
+-	} else if ((IP_VERSION_MAJ(amdgpu_ip_version(adev, GC_HWIP, 0)) == 9) &&
+-		(adev->flags & AMD_IS_APU)) {
+-		/* Disable GFXOFF and PG. Temporary workaround
+-		 * to fix some compute applications issue on GFX9.
+-		 */
++	} else if (pg_workaround) {
+ 		struct amdgpu_ip_block *gfx_block = amdgpu_device_ip_get_ip_block(adev, AMD_IP_BLOCK_TYPE_GFX);
++
+ 		if (gfx_block != NULL)
+ 			gfx_block->version->funcs->set_powergating_state((void *)gfx_block, state);
+ 	}
